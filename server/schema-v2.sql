@@ -1,0 +1,5 @@
+-- Apply after schema.sql for the legacy local API if desired. These tables are separate from v1.
+CREATE TABLE IF NOT EXISTS ff_users(id CHAR(36) PRIMARY KEY,email VARCHAR(190) NOT NULL UNIQUE,password_hash VARCHAR(200) NOT NULL,created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP);
+CREATE TABLE IF NOT EXISTS ff_sessions(token_hash CHAR(64) PRIMARY KEY,owner_id CHAR(36) NOT NULL,expires_at BIGINT NOT NULL,FOREIGN KEY(owner_id) REFERENCES ff_users(id) ON DELETE CASCADE);
+CREATE TABLE IF NOT EXISTS ff_workflows(id CHAR(36) PRIMARY KEY,owner_id CHAR(36) NOT NULL,name VARCHAR(200) NOT NULL,definition JSON NOT NULL,updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,INDEX(owner_id),FOREIGN KEY(owner_id) REFERENCES ff_users(id) ON DELETE CASCADE);
+CREATE TABLE IF NOT EXISTS ff_jobs(id CHAR(36) PRIMARY KEY,owner_id CHAR(36) NOT NULL,workflow JSON NOT NULL,status ENUM('queued','running','success','failed','cancelled') NOT NULL,result JSON NULL,error_message VARCHAR(500) NULL,created_at BIGINT NOT NULL,updated_at BIGINT NOT NULL,INDEX(status,created_at),INDEX(owner_id,created_at),FOREIGN KEY(owner_id) REFERENCES ff_users(id) ON DELETE CASCADE);

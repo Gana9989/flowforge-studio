@@ -1,0 +1,18 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {executeWorkflow,template,validateWorkflow,parseCSV,makeNode} from "../shared/engine.js";
+test("real pipeline calculates group averages",async()=>{const result=await executeWorkflow(template());assert.equal(result.status,"success");assert.deepEqual(result.output,[{group:"Python",average:90,count:2},{group:"SQL",average:93,count:1},{group:"Statistics",average:84,count:1}]);assert.equal(result.steps.length,5)});
+test("condition executes true branch and skips false",async()=>{const r=await executeWorkflow(template("branch"));assert.equal(r.steps.find(s=>s.nodeId==="4").status,"success");assert.equal(r.steps.find(s=>s.nodeId==="5").status,"skipped")});
+test("condition executes false branch",async()=>{const w=template("branch");w.nodes[2].data.config.value="100";const r=await executeWorkflow(w);assert.equal(r.steps.find(s=>s.nodeId==="4").status,"skipped");assert.equal(r.steps.find(s=>s.nodeId==="5").status,"success")});
+test("reject invalid edge",()=>{const w=template();w.edges.push({source:"1",target:"missing"});assert.throws(()=>validateWorkflow(w),/Invalid edge/)});
+test("reject duplicate input",()=>{const w=template();w.edges.push({source:"1",target:"3"});assert.throws(()=>validateWorkflow(w),/incoming/)});
+test("reject disconnected cycle",()=>{const w=template();w.nodes.push(makeNode("filter","6",0,0),makeNode("filter","7",0,0));w.edges.push({source:"6",target:"7"},{source:"7",target:"6"});assert.throws(()=>validateWorkflow(w),/Cycle/)});
+test("CSV handles quotes, newline and numeric values",()=>assert.deepEqual(parseCSV('name,score\r\n"Dev, A",91\r\nMina,88'),[{name:"Dev, A",score:91},{name:"Mina",score:88}]));
+test("malformed CSV fails",()=>assert.throws(()=>parseCSV('a,b\n"x,2'),/quote/));
+test("input failure skips dependent nodes",async()=>{const w=template();w.nodes[1].data.config.data="bad";const r=await executeWorkflow(w);assert.equal(r.status,"failed");assert.equal(r.steps[1].status,"failed");assert.equal(r.steps[2].status,"skipped")});
+test("API connector rejects arbitrary endpoint",async()=>{const w=template("api");w.nodes[1].data.config.endpoint="https://example.com";const r=await executeWorkflow(w);assert.equal(r.status,"failed");assert.match(r.steps[1].error,/allowlisted/)});
+test("AI requires backend",async()=>{const w=template();w.nodes[2]=makeNode("ai","3",0,0);const r=await executeWorkflow(w);assert.equal(r.status,"failed");assert.match(r.steps[2].error,/configured server/)});
+test("AI adapter receives input and returns output",async()=>{const w=template();w.nodes[2]=makeNode("ai","3",0,0);w.nodes[3].data={kind:"output",label:"Results",config:{}};w.edges.pop();w.nodes.pop();const r=await executeWorkflow(w,{ai:async(p,rows)=>"Count "+rows.length});assert.deepEqual(r.output,[{summary:"Count 6"}])});
+test("merge independently executed streams",async()=>{const r=await executeWorkflow(template("merge"));assert.equal(r.status,"success");assert.equal(r.steps.find(s=>s.nodeId==="4").output.length,7);assert.equal(r.output.find(s=>s.group==="SQL").average,84.67)});
+test("offline classifier uses deterministic keywords and reports group counts",async()=>{const r=await executeWorkflow(template("feedback"));assert.equal(r.status,"success");assert.deepEqual(r.output.map(v=>[v.group,v.count]),[["positive",3],["negative",1],["neutral",1]])});
+test("AI template adapter and data isolation",async()=>{const r=await executeWorkflow(template("ai"),{ai:async(_,rows)=>"Analyzed "+rows.length});assert.deepEqual(r.output,[{summary:"Analyzed 5"}])});
