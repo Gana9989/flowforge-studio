@@ -101,3 +101,16 @@ test("workspace import keeps the existing workflow available",async({page})=>{
   await page.getByRole("button",{name:"Workspace",exact:true}).click();
   await expect(page.getByRole("button",{name:"Open Student score pipeline",exact:true})).toBeVisible();
 });
+
+test("professional editor styles and output chart remain usable",async({page})=>{
+  await page.goto("/");
+  await expect(page.locator(".topbar")).toHaveCSS("background-color","rgb(255, 255, 255)");
+  await expect(page.getByRole("button",{name:"Run workflow"})).toHaveCSS("background-color","rgb(35, 90, 203)");
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(1440);
+  await page.getByRole("button",{name:"Run workflow"}).click();
+  await expect(page.getByText("3 output records")).toBeVisible();
+  await expect(page.locator(".chart-label")).toHaveText("average");
+  await page.getByRole("button",{name:"Workspace",exact:true}).click();
+  await expect(page.getByRole("heading",{name:"Your workspace"})).toBeVisible();
+  await expect(page.getByRole("button",{name:"New workflow"})).toBeVisible();
+});

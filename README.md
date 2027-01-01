@@ -5,7 +5,9 @@
 **Version 2:** [new features and setup](docs/V2.md). The original browser pipeline remains available.
 An original visual automation and data workflow lab inspired by node-based editors, designed as a learning project for software engineering, data science and AI.
 
-![Actual desktop screenshot](docs/FlowForge-Desktop.png)
+The current interface uses a neutral light editor, compact panels, restrained blue actions and a searchable workspace. Try the live demo for the latest design.
+
+![Earlier desktop design (before the professional UI refresh)](docs/FlowForge-Desktop.png)
 
 ## Run on Windows / Linux / macOS
 Requires Node.js 22+ (tested on Node 24). No database or key is needed for the browser sandbox.
