@@ -114,3 +114,32 @@ test("professional editor styles and output chart remain usable",async({page})=>
   await expect(page.getByRole("heading",{name:"Your workspace"})).toBeVisible();
   await expect(page.getByRole("button",{name:"New workflow"})).toBeVisible();
 });
+
+test("dark theme works in the editor and persists across navigation and reload",async({page})=>{
+  await page.goto("/");
+  await page.getByRole("button",{name:"Switch to dark mode"}).click();
+  await expect(page.locator("html")).toHaveAttribute("data-theme","dark");
+  await expect(page.locator(".topbar")).toHaveCSS("background-color","rgb(26, 34, 46)");
+  await page.getByRole("button",{name:"Run workflow"}).click();
+  await expect(page.getByText("3 output records")).toBeVisible();
+  await page.getByRole("button",{name:"Workspace",exact:true}).click();
+  await expect(page.getByRole("heading",{name:"Your workspace"})).toBeVisible();
+  await expect(page.locator(".workspace-home")).toHaveCSS("background-color","rgb(17, 23, 33)");
+  await page.reload();
+  await expect(page.locator("html")).toHaveAttribute("data-theme","dark");
+  await expect(page.getByRole("button",{name:"Switch to light mode"})).toBeVisible();
+  await page.getByRole("button",{name:"Switch to light mode"}).click();
+  await expect(page.locator("html")).toHaveAttribute("data-theme","light");
+  await expect(page.locator(".topbar")).toHaveCSS("background-color","rgb(255, 255, 255)");
+});
+test("mobile dark toggle stays in the viewport",async({page})=>{
+  await page.setViewportSize({width:390,height:844});await page.goto("/");
+  await page.getByRole("button",{name:"Switch to dark mode"}).click();
+  await expect(page.getByRole("button",{name:"Switch to light mode"})).toBeVisible();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  await page.getByRole("button",{name:"Workflows",exact:true}).click();
+  await expect(page.getByRole("heading",{name:"Your workspace"})).toBeVisible();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  await page.getByRole("button",{name:"Switch to light mode"}).click();
+  await expect(page.locator("html")).toHaveAttribute("data-theme","light");
+});
