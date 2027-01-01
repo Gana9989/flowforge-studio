@@ -23,6 +23,49 @@ function WorkflowNode({data,selected}:any){
   </div>
 }
 const types={workflow:WorkflowNode};
+const templateOptions=[
+  ["pipeline","Student score pipeline","Filter scores and calculate course averages."],
+  ["branch","Score decision","Route a dataset using a true/false condition."],
+  ["api","Sample API insights","Analyze a bundled sample dataset."],
+  ["merge","Multi-stream merge","Combine two independent sources."],
+  ["feedback","Feedback sentiment lab","Classify text and group by sentiment."],
+  ["ai","AI feedback summary (server)","Summarize feedback using a configured server."]
+];
+function WorkspaceHome({current,drafts,serverDrafts,account,onResume,onNew,onImport,onOpen,onTemplate,error}:any){
+  const [search,setSearch]=useState("");
+  const heading=useRef<HTMLHeadingElement>(null);
+  useEffect(()=>{heading.current?.focus()},[]);
+  const matches=(entry:any)=>String(entry.name||"").toLowerCase().includes(search.trim().toLowerCase());
+  const cards=(items:any[],server=false)=>items.filter(matches).map((entry:any)=>
+    <button key={entry.id} className="workspace-card" aria-label={"Open "+entry.name} onClick={()=>onOpen(entry.workflow,server?entry.id:"")}>
+      <span className="workspace-card-icon"><Workflow size={20}/></span>
+      <span className="workspace-card-copy"><strong>{entry.name}</strong><small>{entry.workflow.nodes.length} nodes · {entry.workflow.edges.length} edges</small><small>{entry.updatedAt?new Date(entry.updatedAt).toLocaleString():server?"Server workflow":"Local snapshot"}</small></span>
+      <span className="workspace-card-arrow" aria-hidden="true">→</span>
+    </button>);
+  return <main className="workspace-home" aria-label="Workflow workspace">
+    <div className="workspace-home-inner">
+      <div className="workspace-hero">
+        <div><span className="eyebrow">FLOWFORGE / WORKSPACE</span><h1 ref={heading} tabIndex={-1}>Your workspace</h1><p>Create, organize and reopen workflows without losing your current draft.</p></div>
+        <div className="workspace-actions"><button className="button quiet" onClick={onImport}><Upload size={17}/> Import workflow</button><button className="button primary" onClick={onNew}><Plus size={17}/> New workflow</button></div>
+      </div>
+      {error&&<div role="alert" className="error">{error}</div>}
+      <section className="workspace-current" aria-label="Current workflow">
+        <div className="workspace-current-info"><span className="workspace-card-icon"><Layers size={23}/></span><div><span className="eyebrow">CURRENT DRAFT</span><h2>{current.name}</h2><p>{current.nodes.length} nodes · {current.edges.length} edges · Stored on this device</p></div></div>
+        <button className="button primary" onClick={onResume}>Continue editing <span aria-hidden="true">→</span></button>
+      </section>
+      <section className="workspace-section">
+        <div className="workspace-section-head"><div><span className="eyebrow">YOUR WORK</span><h2>Saved workflows <span className="count">{drafts.length+serverDrafts.length}</span></h2></div><label className="search workspace-search"><Search size={16}/><input aria-label="Search workflows" placeholder="Search workflows…" value={search} onChange={e=>setSearch(e.target.value)}/></label></div>
+        <p className="workspace-muted">Local snapshots are stored in this browser. Use Export workflow to keep a portable backup.</p>
+        <div className="workspace-grid">{cards(drafts)}</div>
+        {!drafts.length?<div className="workspace-empty"><Box size={23}/><strong>No saved workflows yet</strong><span>Save a workflow in the editor to create a snapshot.</span></div>:!drafts.some(matches)&&<p className="workspace-muted">No local snapshots match your search.</p>}
+        {account&&<><h3>Server workflows</h3><div className="workspace-grid">{cards(serverDrafts,true)}</div>{!serverDrafts.some(matches)&&<p className="workspace-muted">No matching server workflows.</p>}</>}
+      </section>
+      <section className="workspace-section"><div className="workspace-section-head"><div><span className="eyebrow">GET STARTED</span><h2>Templates</h2></div></div>
+        <div className="workspace-grid">{templateOptions.map(([key,label,desc])=><button className="workspace-card template-card" key={key} aria-label={"Use template "+label} onClick={()=>onTemplate(key)}><span className="workspace-card-icon"><FileJson size={20}/></span><span className="workspace-card-copy"><strong>{label}</strong><small>{desc}</small></span><span className="workspace-card-arrow" aria-hidden="true">→</span></button>)}</div>
+      </section>
+    </div>
+  </main>
+}
 const edgeDefaults={type:"smoothstep",style:{stroke:"#8581aa",strokeWidth:2},markerEnd:{type:MarkerType.ArrowClosed,color:"#8581aa"}};
 function App(){
   const [nodes,setNodes,onNodesChange]=useNodesState(starting.workflow.nodes as any);
@@ -73,7 +116,17 @@ function App(){
   useEffect(()=>{if(notice){const timer=setTimeout(()=>setNotice(""),2200);return()=>clearTimeout(timer)}},[notice]);
   const snapshot=()=>{undo.current=[...undo.current.slice(-20),clean()]};
   const replace=(w:any)=>{setName(w.name||"Untitled workflow");setNodes(w.nodes);setEdges(w.edges);setSel(w.nodes[0]?.id||"");setResult(null);setSteps([]);setError("");setTimeout(()=>flow.fitView({padding:.16,duration:300}),80)};
-  const pick=(key:string)=>{snapshot();replace(template(key));setCurrentSavedId("");setTemplateMenu(false)};
+  const preserveCurrent=()=>{const w=clean(),data=JSON.stringify(w);
+    if(drafts.some(d=>JSON.stringify(d.workflow)===data))return true;
+    if(drafts.length>=20){setError("20 local snapshots reached. Save or export your current draft in the editor before switching.");return false}
+    const next=[{id:uid(),name:w.name,workflow:w,updatedAt:new Date().toISOString()},...drafts];
+    try{localStorage.setItem(draftsKey,JSON.stringify(next));setDrafts(next);return true}
+    catch{setError("Browser storage is full or unavailable. Export your current workflow before switching.");return false}
+  };
+  const openWorkspace=()=>{if(running)return;setTemplateMenu(false);setWorkspaceOpen(true);setError("")};
+  const switchWorkflow=(w:any,savedId="")=>{if(running||!preserveCurrent())return false;snapshot();setWorkspaceOpen(false);replace(w);setCurrentSavedId(savedId);setTemplateMenu(false);return true};
+  const pick=(key:string)=>switchWorkflow(template(key));
+  const createNew=()=>switchWorkflow({name:"Untitled workflow",nodes:[makeNode("trigger",uid(),40,140)],edges:[]});
   const add=(kind:string,pos?:any)=>{if(running)return;snapshot();const id=uid(),location=pos||flow.screenToFlowPosition({x:window.innerWidth*.49+Math.random()*80,y:window.innerHeight*.42+Math.random()*70});setNodes(ns=>[...ns,makeNode(kind,id,location.x,location.y) as any]);setSel(id);setNotice("Node added")};
   const connect=useCallback((c:any)=>{if(running)return;snapshot();setEdges(es=>addEdge({...c,...edgeDefaults,id:uid()},es))},[running,nodes,edges,name]);
   const update=(key:string,value:string)=>{setNodes(ns=>ns.map((n:any)=>n.id===sel?{...n,data:{...n.data,config:{...n.data.config,[key]:value}}}:n))};
@@ -111,7 +164,7 @@ function App(){
       if(mode==="server"){const response=await fetch("/api/workflows/current",{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(clean())});if(!response.ok)throw new Error("Server save failed")}setNotice("Workflow saved")}catch(e:any){setError(e.message)}
   }
   function download(){const blob=new Blob([JSON.stringify(clean(),null,2)],{type:"application/json"});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="workflow.json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
-  async function importFile(file?:File){if(!file)return;try{if(file.size>500000)throw new Error("Maximum file size is 500 KB");const w=JSON.parse(await file.text());validateWorkflow(w);snapshot();replace(w);setNotice("Workflow imported")}catch(e:any){setError(e.message)}finally{if(importRef.current)importRef.current.value=""}}
+  async function importFile(file?:File){if(!file)return;try{if(file.size>500000)throw new Error("Maximum file size is 500 KB");const w=JSON.parse(await file.text());validateWorkflow(w);if(switchWorkflow(w))setNotice("Workflow imported")}catch(e:any){setError(e.message)}finally{if(importRef.current)importRef.current.value=""}}
   async function importCSV(file?:File){if(!file)return;try{if(file.size>200000)throw new Error("Maximum CSV file size is 200 KB");const data=await file.text();setNodes(ns=>ns.map((n:any)=>n.id===sel?{...n,data:{...n.data,config:{format:"csv",data}}}:n));setNotice("CSV loaded")}catch(e:any){setError(e.message)}finally{if(csvRef.current)csvRef.current.value=""}}
   const display=result?.output||steps.filter(s=>s.status==="success"&&s.label==="Results").flatMap(s=>s.output);
   const columns=Array.from(new Set((display||[]).slice(0,100).flatMap((r:any)=>Object.keys(r)))) as string[];
@@ -120,10 +173,12 @@ function App(){
   return <div className="app">
     <header className="topbar">
       <div className="brand"><span className="brand-icon"><Workflow size={24}/></span><div>FlowForge<span className="brand-accent">.</span><small>WORKFLOW STUDIO · V2</small></div></div>
-      <div className="breadcrumbs"><Layers size={16}/><span>Workspace</span><span>/</span><strong>{name}</strong></div>
-      <div className="top-actions"><span className="status-pill"><i/> {mode==="queue"?"QUEUED SERVER":mode==="server"?"SERVER":"LOCAL SANDBOX"}</span><button onClick={save} className="button quiet"><Check size={16}/> Save</button><button className="button primary" disabled={running} onClick={run}><Play size={16} fill="currentColor"/>{running?"Running…":"Run workflow"}</button></div>
+      <nav className="breadcrumbs" aria-label="Workspace navigation"><button className="workspace-link" disabled={running} onClick={openWorkspace} aria-current={workspaceOpen?"page":undefined}><Layers size={16}/> Workspace</button>{!workspaceOpen&&<><span>/</span><strong>{name}</strong></>}</nav>
+      <div className="top-actions">{workspaceOpen?<button className="button quiet" onClick={()=>setWorkspaceOpen(false)}>Back to editor</button>:<><span className="status-pill"><i/> {mode==="queue"?"QUEUED SERVER":mode==="server"?"SERVER":"LOCAL SANDBOX"}</span><button onClick={save} className="button quiet"><Check size={16}/> Save</button><button className="button primary" disabled={running} onClick={run}><Play size={16} fill="currentColor"/>{running?"Running…":"Run workflow"}</button></>}</div>
     </header>
-    <div className="subbar"><div><button className="icon-btn" onClick={()=>setShowLibrary(!showLibrary)} title="Toggle node library"><PanelLeftClose size={18}/></button><input className="workflow-name" aria-label="Workflow name" value={name} onChange={e=>setName(e.target.value)}/><span className="tag">DRAFT</span></div><div className="toolbar"><div className="template-anchor"><button onClick={()=>setWorkspaceOpen(!workspaceOpen)} title="Saved workflows"><Layers size={16}/> Workflows <ChevronDown size={13}/></button>{workspaceOpen&&<div className="template-menu saved-menu"><div className="menu-heading">LOCAL SNAPSHOTS</div>{drafts.length?drafts.map(d=><button key={d.id} onClick={()=>{snapshot();replace(d.workflow);setCurrentSavedId("");setWorkspaceOpen(false)}}><span>{d.name}</span><small>{new Date(d.updatedAt).toLocaleString()}</small></button>):<p>Save a workflow to create a snapshot.</p>}{account&&<><div className="menu-heading">SERVER WORKFLOWS</div>{serverDrafts.map(d=><button key={d.id} onClick={()=>{snapshot();replace(d.workflow);setCurrentSavedId(d.id);setWorkspaceOpen(false)}}>{d.name}</button>)}</>}</div>}</div><button title="Undo" onClick={()=>{const w=undo.current.pop();if(w)replace(w);else setNotice("Nothing to undo")}}><Undo2 size={17}/></button><button title="Import workflow" onClick={()=>importRef.current?.click()}><Upload size={17}/></button><input type="file" ref={importRef} accept=".json" hidden onChange={e=>importFile(e.target.files?.[0])}/><button title="Export workflow" onClick={download}><Download size={17}/></button><span className="divider"/><div className="template-anchor"><button onClick={()=>setTemplateMenu(!templateMenu)}><FileJson size={16}/> Templates <ChevronDown size={14}/></button>{templateMenu&&<div className="template-menu">{[["pipeline","Student score pipeline"],["branch","Score decision"],["api","Sample API insights"],["merge","Multi-stream merge"],["feedback","Feedback sentiment lab"],["ai","AI feedback summary (server)"]].map(([key,label])=><button key={key} onClick={()=>pick(key)}>{label}</button>)}</div>}</div></div></div>
+    <input type="file" ref={importRef} accept=".json" hidden onChange={e=>importFile(e.target.files?.[0])}/>
+    {workspaceOpen?<WorkspaceHome current={clean()} drafts={drafts} serverDrafts={serverDrafts} account={account} onResume={()=>setWorkspaceOpen(false)} onNew={createNew} onImport={()=>importRef.current?.click()} onOpen={switchWorkflow} onTemplate={pick} error={error}/>:<>
+    <div className="subbar"><div><button className="icon-btn" onClick={()=>setShowLibrary(!showLibrary)} title="Toggle node library"><PanelLeftClose size={18}/></button><input className="workflow-name" aria-label="Workflow name" value={name} onChange={e=>setName(e.target.value)}/><span className="tag">DRAFT</span></div><div className="toolbar"><button onClick={openWorkspace} disabled={running} title="Saved workflows" aria-label="Workflows"><Layers size={16}/> Workflows <ChevronDown size={13}/></button><button title="Undo" onClick={()=>{const w=undo.current.pop();if(w)replace(w);else setNotice("Nothing to undo")}}><Undo2 size={17}/></button><button title="Import workflow" disabled={running} onClick={()=>importRef.current?.click()}><Upload size={17}/></button><button title="Export workflow" onClick={download}><Download size={17}/></button><span className="divider"/><div className="template-anchor"><button onClick={()=>setTemplateMenu(!templateMenu)} disabled={running}><FileJson size={16}/> Templates <ChevronDown size={14}/></button>{templateMenu&&<div className="template-menu">{templateOptions.map(([key,label])=><button key={key} onClick={()=>pick(key)}>{label}</button>)}</div>}</div></div></div>
     <div className={`workspace ${showLibrary?"":"no-library"}`}>
       {showLibrary&&<aside className="library"><div className="panel-heading"><div><span className="eyebrow">BUILD</span><h2>Node library</h2></div><span className="count">{Object.keys(definitions).length}</span></div>
         <div className="search"><Search size={16}/><input placeholder="Search nodes…" value={query} onChange={e=>setQuery(e.target.value)}/></div>
@@ -150,6 +205,7 @@ function App(){
       {v2Ready&&<button className="button quiet wide" onClick={()=>account?logout():setAuthOpen(true)}>{account?"Sign out · "+account.email:"Sign in / Create account"}</button>}{jobInfo&&<p>Latest queued job: {jobInfo.status} {jobInfo.id.slice(0,8)}</p>}</div>
       </aside>
     </div>
+    </>}
     <footer className="footer"><span><i className="signal"/> Engine ready <span>·</span> v2.0.0</span><span>Data stays local unless server mode is selected.</span><span>FLOWFORGE / ENGINEERING LAB</span></footer>
     {authOpen&&<div className="modal-backdrop"><div className="auth-dialog" role="dialog" aria-modal="true" aria-label="Server workspace">
       <div className="auth-head"><div><span className="eyebrow">PRIVATE SERVER</span><h2>Unlock your workspace</h2></div><button onClick={()=>{setAuthOpen(false);setMode("browser")}} aria-label="Close sign-in"><X size={18}/></button></div>

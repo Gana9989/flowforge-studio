@@ -14,6 +14,8 @@ Requires Node.js 22+ (tested on Node 24). No database or key is needed for the b
 3. Visit http://127.0.0.1:4000. Select **Run workflow** for the default student-score pipeline. Expected averages: Python 90, SQL 93, Statistics 84.
 4. For live development, run `npm run server` in one terminal and `npm run dev` in another. Vite proxies the API. Open the address shown by Vite.
 
+Click **Workspace** in the top breadcrumb (or **Workflows** in the toolbar) to open the workflow dashboard, resume the current draft, search saved snapshots, start a blank workflow, import JSON, or choose a template. Switching preserves the current draft as a local snapshot when storage permits. Local saves stay in the browser; export JSON for a portable backup.
+
 The editor auto-saves locally in browser storage, with manual save and JSON import/export. Add nodes by clicking or dragging from the sidebar, connect ports, select a node to edit fields, and run. Condition has T/F ports. Switch to Local API server mode to persist a workflow and runs to disk; server AI requires a configured model/key. Blank or invalid graphs are rejected rather than silently executed. The hosted static demo runs in browser sandbox only.
 
 ## Architecture
