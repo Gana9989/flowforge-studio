@@ -5,7 +5,7 @@
 **Version 2:** [new features and setup](docs/V2.md). The original browser pipeline remains available.
 An original visual automation and data workflow lab inspired by node-based editors, designed as a learning project for software engineering, data science and AI.
 
-The current interface uses a neutral professional editor with light and dark themes, compact panels, restrained blue actions and a searchable workspace. Switch themes using the sun/moon button; your choice is remembered locally. Try the live demo for the latest design.
+The current interface uses a neutral professional editor with light and charcoal-black dark themes, compact panels, restrained blue actions and a searchable workspace. Switch themes using the sun/moon button; your choice is remembered locally. Try the live demo for the latest design.
 
 ![Earlier desktop design (before the professional UI refresh)](docs/FlowForge-Desktop.png)
 

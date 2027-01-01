@@ -119,12 +119,16 @@ test("dark theme works in the editor and persists across navigation and reload",
   await page.goto("/");
   await page.getByRole("button",{name:"Switch to dark mode"}).click();
   await expect(page.locator("html")).toHaveAttribute("data-theme","dark");
-  await expect(page.locator(".topbar")).toHaveCSS("background-color","rgb(26, 34, 46)");
+  await expect(page.locator(".topbar")).toHaveCSS("background-color","rgb(25, 25, 25)");
+  await expect(page.locator(".library")).toHaveCSS("background-color","rgb(25, 25, 25)");
+  await expect(page.locator(".inspector")).toHaveCSS("background-color","rgb(25, 25, 25)");
+  await expect(page.locator(".canvas")).toHaveCSS("background-color","rgb(17, 17, 17)");
+  await expect(page.locator(".flow-node").first()).toHaveCSS("background-color","rgb(36, 36, 36)");
   await page.getByRole("button",{name:"Run workflow"}).click();
   await expect(page.getByText("3 output records")).toBeVisible();
   await page.getByRole("button",{name:"Workspace",exact:true}).click();
   await expect(page.getByRole("heading",{name:"Your workspace"})).toBeVisible();
-  await expect(page.locator(".workspace-home")).toHaveCSS("background-color","rgb(17, 23, 33)");
+  await expect(page.locator(".workspace-home")).toHaveCSS("background-color","rgb(18, 18, 18)");
   await page.reload();
   await expect(page.locator("html")).toHaveAttribute("data-theme","dark");
   await expect(page.getByRole("button",{name:"Switch to light mode"})).toBeVisible();
