@@ -1,5 +1,7 @@
 # FlowForge Studio v2 (working title)
 
+**Live demo:** [Open FlowForge Studio](https://flowforge-studio-bay.vercel.app/) · GitHub → Vercel automatically deploys successful changes to `main`.
+
 **Version 2:** [new features and setup](docs/V2.md). The original browser pipeline remains available.
 An original visual automation and data workflow lab inspired by node-based editors, designed as a learning project for software engineering, data science and AI.
 
